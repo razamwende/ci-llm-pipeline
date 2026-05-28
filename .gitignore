@@ -1,0 +1,29 @@
+# Environnement virtuel
+.venv/
+venv/
+env/
+
+# Cache Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+# Rapports générés
+reports/
+
+# Changelog généré (artefact CI)
+CHANGELOG.md
+
+# Variables d'environnement
+.env
+.env.*
+
+# Cache pip
+.cache/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.env

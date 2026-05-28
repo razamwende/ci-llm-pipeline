@@ -1,0 +1,91 @@
+image: python:3.12-slim
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  # ANTHROPIC_API_KEY doit être configuré dans GitLab CI/CD Settings > Variables
+  AI_MODEL: "claude-haiku-4-5-20251001"
+  REVIEW_SCORE_THRESHOLD: "6"      # Score minimum pour que la MR passe
+  RISK_LEVEL_BLOCK: "high"         # Bloquer si le risque est high ou critical
+
+cache:
+  paths:
+    - .cache/pip
+
+stages:
+  - ai-analysis
+  - ai-docs
+
+# ====================================================
+# Job 1 : Revue de code automatisée
+# ====================================================
+ai-code-review:
+  stage: ai-analysis
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  before_script:
+    - pip install -r requirements-ci.txt -q
+  script:
+    - python scripts/ai_code_review.py
+  artifacts:
+    when: always
+    paths:
+      - reports/code_review.json
+      - reports/code_review.md
+    expire_in: 7 days
+  allow_failure: false
+
+# ====================================================
+# Job 2 : Analyse de risque
+# ====================================================
+ai-risk-assessment:
+  stage: ai-analysis
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  before_script:
+    - pip install -r requirements-ci.txt -q
+  script:
+    - python scripts/ai_risk_assessment.py
+  artifacts:
+    when: always
+    paths:
+      - reports/risk_assessment.json
+      - reports/risk_assessment.md
+    expire_in: 7 days
+
+# ====================================================
+# Job 3 : Génération du changelog
+# ====================================================
+ai-changelog:
+  stage: ai-docs
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq git
+    - pip install -r requirements-ci.txt -q
+  script:
+    - python scripts/ai_changelog.py
+  artifacts:
+    paths:
+      - CHANGELOG.md
+      - reports/changelog.json
+      - reports/changelog.md
+    expire_in: 30 days
+
+# ====================================================
+# Job 4 : Vérification de la documentation
+# ====================================================
+ai-docs-check:
+  stage: ai-docs
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  before_script:
+    - pip install -r requirements-ci.txt -q
+  script:
+    - python scripts/ai_docs_check.py
+  artifacts:
+    when: always
+    paths:
+      - reports/docs_check.json
+      - reports/docs_check.md
+    expire_in: 7 days
+  allow_failure: true  # La vérif doc ne bloque pas la MR
